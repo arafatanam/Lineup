@@ -5,7 +5,7 @@ pages_build_output_dir = "dist"
 [[d1_databases]]
 binding = "DB"
 database_name = "lineup-db"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "20c722d7-1600-42db-a576-b35d3d7d6f07"
 
 [[r2_buckets]]
 binding = "BUCKET"
