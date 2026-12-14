@@ -1,5 +1,7 @@
 # Lineup
 
+**Live:** https://lineup-cuts.pages.dev (every push to `main` deploys automatically)
+
 See your next haircut on your own face, then hand your barber the card.
 
 Lineup reads one selfie, works out face shape and hair texture, picks 4 cuts that fit, generates a photoreal preview and turns it into a barber card with guard numbers, fade height, top length and the exact words to ask for.
