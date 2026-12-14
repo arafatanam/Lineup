@@ -55,7 +55,8 @@ export default function Result({ photo, result, onTryAnother }) {
 
   async function savePreview() {
     const res = await fetch(result.url);
-    downloadBlob(await res.blob(), `lineup-preview-${cut.id}.png`);
+    const blob = await res.blob();
+    downloadBlob(blob, `lineup-preview-${cut.id}.${blob.type === 'image/png' ? 'png' : 'jpg'}`);
   }
 
   return (
