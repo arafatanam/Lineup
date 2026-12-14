@@ -1,0 +1,28 @@
+{
+  "name": "lineup",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Lineup: see your next haircut on your own face, then hand your barber the card.",
+  "scripts": {
+    "dev": "vite",
+    "dev:api": "vite build && wrangler pages dev dist --port 8788",
+    "build": "vite build",
+    "preview": "vite build && wrangler pages dev dist",
+    "db:local": "wrangler d1 execute lineup-db --local --file=schema.sql",
+    "db:remote": "wrangler d1 execute lineup-db --remote --file=schema.sql"
+  },
+  "dependencies": {
+    "@fontsource/anton": "^5.3.1",
+    "@fontsource/archivo": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "lucide-react": "^1.91.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.2",
+    "wrangler": "^4.173.1"
+  }
+}

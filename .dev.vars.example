@@ -1,0 +1,12 @@
+# Copy to .dev.vars for local development. Never commit .dev.vars.
+GEMINI_API_KEY=your-gemini-api-key
+SESSION_SECRET=any-long-random-string-at-least-32-chars
+
+# Optional until you turn the paywall on (TEST_MODE=false)
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
+STRIPE_PRICE_CHECK=
+STRIPE_PRICE_DECISION=
+STRIPE_PRICE_WEEKLY=
+STRIPE_PRICE_ANNUAL=
+APP_URL=http://localhost:8788

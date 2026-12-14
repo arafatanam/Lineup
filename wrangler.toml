@@ -1,0 +1,21 @@
+name = "lineup"
+compatibility_date = "2025-10-01"
+pages_build_output_dir = "dist"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "lineup-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "lineup-photos"
+
+# Non-secret settings. Secrets (API keys) go in .dev.vars locally
+# and in Cloudflare Pages > Settings > Variables and Secrets in production.
+[vars]
+TEST_MODE = "true"
+TEST_DAILY_CAP = "25"
+PLAN_WEEKLY_CAP = "60"
+GEMINI_IMAGE_MODEL = "gemini-3.1-flash-image"
+GEMINI_TEXT_MODEL = "gemini-3.5-flash-lite"
