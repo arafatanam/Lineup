@@ -1,5 +1,5 @@
 // Paywall logic in one place.
-// TEST_MODE=true  -> everything open, capped per user per UTC day (protects your Gemini bill)
+// TEST_MODE=true  -> everything open, capped per user per UTC day (protects your AI allowance)
 // TEST_MODE=false -> hard paywall: credits or an active plan required
 
 export const isTestMode = (env) => String(env.TEST_MODE).toLowerCase() === 'true';

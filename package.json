@@ -8,6 +8,7 @@
     "dev": "vite",
     "dev:api": "vite build && wrangler pages dev dist --port 8788",
     "build": "vite build",
+    "test": "node --test server/*.test.js",
     "preview": "vite build && wrangler pages dev dist",
     "db:local": "wrangler d1 execute lineup-db --local --file=schema.sql",
     "db:remote": "wrangler d1 execute lineup-db --remote --file=schema.sql"

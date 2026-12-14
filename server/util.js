@@ -31,3 +31,21 @@ export function extFor(mime) {
 }
 
 export const imageUrl = (key) => `/api/image/${key}`;
+
+// Reads width and height from a JPEG header. Returns null for anything else.
+export function jpegSize(bytes) {
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let i = 2;
+  while (i + 9 <= bytes.length && bytes[i] === 0xff) {
+    const marker = bytes[i + 1];
+    // SOF markers hold the size. C4, C8 and CC share the range but are not SOF.
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+      const height = view.getUint16(i + 5);
+      const width = view.getUint16(i + 7);
+      return width && height ? { width, height } : null;
+    }
+    i += 2 + view.getUint16(i + 2);
+  }
+  return null;
+}

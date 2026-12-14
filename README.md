@@ -6,7 +6,7 @@ See your next haircut on your own face, then hand your barber the card.
 
 Lineup reads one selfie, works out face shape and hair texture, picks 4 cuts that fit, generates a photoreal preview and turns it into a barber card with guard numbers, fade height, top length and the exact words to ask for.
 
-**Stack:** React + Vite frontend, Cloudflare Pages Functions API, D1 (database), R2 (photos), Gemini (AI), Stripe (payments). Everything runs on Cloudflare.
+**Stack:** React + Vite frontend, Cloudflare Pages Functions API, D1 (database), R2 (photos), Gemini (face analysis), Workers AI (previews), Stripe (payments). Everything runs on Cloudflare.
 
 ---
 
@@ -17,7 +17,7 @@ Selfie ──► /api/analyze ──► Gemini text model ──► face shape, 
                 │
                 └─► original saved to R2 (private)
 
-Pick cut + color ──► /api/generate ──► charge 1 preview ──► Gemini image model
+Pick cut + color ──► /api/generate ──► charge 1 preview ──► FLUX.2 (Workers AI)
                                              │                     │
                                       refund on failure     preview saved to R2
 
@@ -29,7 +29,7 @@ Preview ──► before/after slider ──► barber card PNG (drawn in the br
 | `src/` | React app: hero, picker, result, paywall, history |
 | `src/card.js` | Draws the 1080x1350 barber card on a canvas |
 | `functions/api/` | One file per API route (Cloudflare Pages Functions) |
-| `server/` | Shared server code: Gemini, paywall, sessions, Stripe |
+| `server/` | Shared server code: AI, paywall, sessions, Stripe |
 | `shared/catalog.js` | The 12 cuts and 6 colors, used by both sides |
 | `schema.sql` | D1 tables |
 
@@ -65,7 +65,7 @@ npm run db:local                          # creates tables in the local DB
 cp .dev.vars.example .dev.vars            # then add GEMINI_API_KEY and SESSION_SECRET
 ```
 
-Get a Gemini key at https://aistudio.google.com/apikey and enable billing on it. Image models need the paid tier.
+Get a Gemini key at https://aistudio.google.com/apikey. The free tier covers face analysis, but Google may use free-tier photos to improve its products. Enable billing before a public launch. Previews run on Workers AI and need no key.
 
 Run two terminals:
 
@@ -107,7 +107,7 @@ R2 → `lineup-photos` → **Settings → Object lifecycle rules** → add rule:
 
 | `TEST_MODE` | Behavior |
 |---|---|
-| `"true"` (default) | Everything open. Each user gets `TEST_DAILY_CAP` previews per UTC day (default 25) so testers can't drain your Gemini bill. |
+| `"true"` (default) | Everything open. Each user gets `TEST_DAILY_CAP` previews per UTC day (default 25) so testers can't drain your AI allowance. |
 | `"false"` | Hard paywall. No upload without credits or an active plan. |
 
 Change it in `wrangler.toml` under `[vars]`, commit and push.
@@ -131,26 +131,27 @@ If you change prices, update `priceLabel` in `server/products.js` so the paywall
 
 ---
 
-## Costs (check current Gemini pricing before launch)
+## Costs (check current pricing before launch)
 
 | Item | Approx. cost |
 |---|---|
 | Face analysis (`gemini-3.5-flash-lite`) | well under $0.01 |
-| One preview (`gemini-3.1-flash-image`) | roughly $0.04 to $0.07 |
+| One preview (`flux-2-klein-4b` on Workers AI) | about 126 neurons: roughly 79 free per day for the whole account, then about $0.0014 (needs Workers Paid) |
+| One preview (`gemini-3.1-flash-image`, optional) | roughly $0.04 to $0.07, no free tier |
 | R2 storage | $0.015 per GB-month, free egress |
 | Pages, Functions, D1 | free tier covers early traffic |
 
-Margin check for the $7.99 pack: 12 previews x $0.07 = $0.84 AI cost. Stripe takes about $0.53. You keep about $6.60.
+Margin check for the $7.99 pack, if previews run on Gemini: 12 previews x $0.07 = $0.84 AI cost. Stripe takes about $0.53. You keep about $6.60.
 
-The weekly plan is "unlimited" with a fair-use cap (`PLAN_WEEKLY_CAP`, default 60 per 7 days). At $0.07 per preview, a user who hits the cap costs $4.20 a week against $6.99. Watch this number.
+The weekly plan is "unlimited" with a fair-use cap (`PLAN_WEEKLY_CAP`, default 60 per 7 days). At Gemini's $0.07 per preview, a user who hits the cap costs $4.20 a week against $6.99. Watch this number.
 
 ## Swapping models
 
-Models are env vars, so no code changes:
+Models are env vars, so no code changes. An `IMAGE_MODEL` starting with `@cf/` runs on Workers AI, anything else runs on Gemini (for example `gemini-3.1-flash-image`, which needs billing):
 
 ```toml
-GEMINI_IMAGE_MODEL = "gemini-3.1-flash-image"
-GEMINI_TEXT_MODEL  = "gemini-3.5-flash-lite"
+IMAGE_MODEL       = "@cf/black-forest-labs/flux-2-klein-4b"
+GEMINI_TEXT_MODEL = "gemini-3.5-flash-lite"
 ```
 
 Google retires older model IDs on a schedule. Check https://ai.google.dev/gemini-api/docs/models every few months.

@@ -1,4 +1,5 @@
 import { CUTS, FACE_SHAPES, HAIR_TEXTURES, findCut } from '../shared/catalog.js';
+import { fromBase64, jpegSize } from './util.js';
 
 const DEFAULT_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
@@ -22,6 +23,9 @@ async function callGemini(env, model, body) {
   if (!res.ok) {
     const msg = data?.error?.message || `Gemini error ${res.status}`;
     console.error('Gemini error', model, res.status, msg);
+    if (res.status === 429 && JSON.stringify(data?.error?.details || '').includes('PerDay')) {
+      throw new AIError('The AI has hit its daily limit. Try again tomorrow.', 503);
+    }
     if (res.status === 429) throw new AIError('The AI is busy right now. Try again in a minute.', 503);
     throw new AIError('The AI request failed. Try again.', 502);
   }
@@ -104,8 +108,12 @@ Keep everything else identical: face, identity, facial features, skin tone, expr
 The result must look like an unedited photo taken right after a real haircut: natural hairline, realistic strands, believable volume, correct shadows. No text, no watermark, no filters.`;
 }
 
+// IMAGE_MODEL picks the provider: "@cf/..." runs on Cloudflare Workers AI, anything else on Gemini.
 export async function editHair(env, b64, mimeType, prompt) {
-  const data = await callGemini(env, env.GEMINI_IMAGE_MODEL || 'gemini-3.1-flash-image', {
+  const model = env.IMAGE_MODEL || '@cf/black-forest-labs/flux-2-klein-4b';
+  if (model.startsWith('@cf/')) return editHairWorkersAI(env, model, b64, mimeType, prompt);
+
+  const data = await callGemini(env, model, {
     contents: [{ role: 'user', parts: [{ inline_data: { mime_type: mimeType, data: b64 } }, { text: prompt }] }],
     generationConfig: { responseModalities: ['TEXT', 'IMAGE'] },
   });
@@ -119,4 +127,38 @@ export async function editHair(env, b64, mimeType, prompt) {
   }
   const d = img.inlineData || img.inline_data;
   return { b64: d.data, mimeType: d.mimeType || d.mime_type || 'image/png' };
+}
+
+async function editHairWorkersAI(env, model, b64, mimeType, prompt) {
+  if (!env.AI) throw new AIError('Server is missing the AI binding.', 500);
+  const bytes = fromBase64(b64);
+  const form = new FormData();
+  form.append('prompt', prompt);
+  form.append('input_image_0', new Blob([bytes], { type: mimeType }), 'photo');
+
+  // Without a size the model returns a square, which breaks the before/after slider.
+  // shortcut: JPEG only (the app always uploads JPEG), other types come back square.
+  const size = jpegSize(bytes);
+  if (size) {
+    const scale = Math.min(1, 1024 / Math.max(size.width, size.height));
+    form.append('width', String(Math.round(size.width * scale)));
+    form.append('height', String(Math.round(size.height * scale)));
+  }
+
+  const multipart = new Response(form);
+  let out;
+  try {
+    out = await env.AI.run(model, {
+      multipart: { body: multipart.body, contentType: multipart.headers.get('content-type') },
+    });
+  } catch (e) {
+    const msg = String(e?.message || e);
+    console.error('Workers AI error', model, msg);
+    if (/daily free allocation/i.test(msg)) {
+      throw new AIError('Free previews are used up for today. They reset at 00:00 UTC.', 503);
+    }
+    throw new AIError('The AI request failed. Try again.', 502);
+  }
+  if (!out?.image) throw new AIError('The AI could not edit this photo. Try a clearer, front-facing selfie.', 422);
+  return { b64: out.image, mimeType: 'image/jpeg' };
 }
